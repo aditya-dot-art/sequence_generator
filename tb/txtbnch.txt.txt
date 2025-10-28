@@ -1,0 +1,75 @@
+`timescale 1ns / 1ps
+//////////////////////////////////////////////////////////////////////////////////
+// Module Name: seq_test
+// Description: Test bench for '1101' Mealy Sequence Detector.
+//              Input timing is corrected to change mid-cycle (at T=7ns, 17ns, 27ns, etc.).
+//////////////////////////////////////////////////////////////////////////////////
+
+module seq_test;
+    reg clk;
+    reg reset;
+    reg in;
+    wire out;
+    
+    // Instantiate the Device Under Test (DUT)
+    seq dut (.clk(clk), .reset(reset), .in(in), .out(out));
+    
+    // Clock Generation (Period = 10ns, Posedge at 5ns, 15ns, 25ns...)
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+    
+    // Monitoring
+    initial begin
+        // Prints current time, input, output, and current state (for debugging)
+        $monitor("Time = %0t | State = %d | In = %b | Out = %b", $time, dut.state, in, out);
+    end
+    
+    // Stimulus Generation
+    initial begin 
+        // 0. Initial Reset
+        reset = 1; in = 0;
+        
+        // Wait 7ns to de-assert reset *before* the first Posedge clk at 15ns
+        #7 reset = 0; 
+        
+        // Input Sequence: 1, 1, 0, 1, 1, 1, 0, 1, 0, 1
+        // The sequence '1101' is detected at 47ns and 77ns (non-overlapping reset)
+        
+        // Inputs change after the 7ns mark, and then every 10ns (mid-cycle)
+        
+        // CLK Cycle 1 (In=1)
+        #10 in = 1; 
+        
+        // CLK Cycle 2 (In=1)
+        #10 in = 1; 
+        
+        // CLK Cycle 3 (In=0)
+        #10 in = 0; 
+        
+        // CLK Cycle 4 (In=1) -> MATCH '1101'. Out=1
+        #10 in = 1; 
+        
+        // CLK Cycle 5 (In=1) -> Reset to s0, then to s1 (since in=1)
+        #10 in = 1; 
+        
+        // CLK Cycle 6 (In=1)
+        #10 in = 1; 
+        
+        // CLK Cycle 7 (In=0)
+        #10 in = 0; 
+        
+        // CLK Cycle 8 (In=1) -> Match, but reset was forced (e.g. 11011101)
+        // Since we are non-overlapping, the second 1101 is not detected here.
+        #10 in = 1; 
+
+        // CLK Cycle 9 (In=0)
+        #10 in = 0; 
+
+        // CLK Cycle 10 (In=1)
+        #10 in = 1; 
+        
+        #20 $finish;
+    end
+endmodule

@@ -1,0 +1,67 @@
+`timescale 1ns / 1ps
+//////////////////////////////////////////////////////////////////////////////////
+// Module Name: seq
+// Description: Synchronous Mealy FSM to detect the sequence '1101'.
+//              The FSM uses NON-OVERLAPPING capability.
+//////////////////////////////////////////////////////////////////////////////////
+
+module seq(
+    input clk,
+    input reset,
+    input in,
+    output reg out
+    );
+    
+    // State definitions
+    parameter s0 = 2'b00;   // Initial/Reset (None found)
+    parameter s1 = 2'b01;   // Found '1'
+    parameter s11 = 2'b10;  // Found '11'
+    parameter s110 = 2'b11; // Found '110' (Expecting final '1' for match)
+    
+    reg [1:0] state;
+    
+    // Synchronous block for state transitions and output generation
+    always @ (posedge clk) begin
+        if (reset) begin
+            state <= s0;
+            out <= 1'b0;
+        end
+        else begin
+            // Default output is 0 for the Mealy machine
+            out <= 1'b0; 
+            
+            case (state)
+                // State S0: Waiting for first '1'
+                s0: begin
+                    state <= in ? s1 : s0;
+                end
+                
+                // State S1: Found '1'. Need a '1' next.
+                s1: begin
+                    state <= in ? s11 : s0;
+                end
+                
+                // State S11: Found '11'. Need a '0' next. 
+                // If '1' is received, stay in s11 (re-using the last '1').
+                s11: begin
+                    state <= in ? s11 : s110;
+                end
+                
+                // State S110: Found '110'. Sequence detected if '1' is received.
+                s110: begin
+                    // State Transition Logic (NON-OVERLAPPING):
+                    // Regardless of whether '1' (match) or '0' (failure) is received, 
+                    // the FSM performs a full reset to s0.
+                    state <= s0; 
+                    
+                    // MEALY OUTPUT LOGIC: Output is high immediately if the final input '1' arrives.
+                    out <= in ? 1'b1 : 1'b0; 
+                end
+                
+                default: begin
+                    state <= s0;
+                end
+            endcase
+        end
+    end
+endmodule
